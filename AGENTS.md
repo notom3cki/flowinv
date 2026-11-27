@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Unit conversion, invoice matching and product-card linking live in pure modules under `src/lib` (`units.ts`, `matching.ts`, `linking.ts`) with tests; AI only extracts printed values. Why: results must be repeatable.
+- AI calls go through `src/lib/claude.server.ts`, loaded with a dynamic import inside server function handlers. Why: keeps keys and the SDK out of browser code.
+- Backend logic uses `createServerFn`, not Edge Functions. Why: the platform does not allow new Edge Functions on this stack.
+- Signed-in pages live under `src/routes/_authenticated/`; `/` stays a public landing page. Why: one route may claim `/`.
