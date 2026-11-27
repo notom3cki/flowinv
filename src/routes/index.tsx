@@ -1,23 +1,41 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { Brand } from "@/components/brand";
+import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "InvFlow — supplier prices under control" },
+      { name: "description", content: "Keep supplier contract prices in one place and check every invoice against them." },
+      { property: "og:title", content: "InvFlow — supplier prices under control" },
+      { property: "og:description", content: "Keep supplier contract prices in one place and check every invoice against them." },
+    ],
+  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
 function Index() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    void supabase.auth.getSession().then(({ data }) => {
+      if (data.session) void navigate({ to: "/prices", replace: true });
+    });
+  }, [navigate]);
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-between px-6 py-10">
+      <Brand />
+      <div>
+        <h1 className="text-4xl font-bold leading-tight text-foreground">Know what you agreed. Spot what you were charged.</h1>
+        <p className="mt-4 text-lg text-muted-foreground">
+          Contract prices per case from every supplier, and each invoice checked against them.
+        </p>
+      </div>
+      <Button asChild size="xl" className="w-full">
+        <Link to="/auth">Sign in</Link>
+      </Button>
+    </main>
   );
 }
