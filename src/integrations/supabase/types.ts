@@ -60,6 +60,8 @@ export type Database = {
           diff_percent: number | null
           id: string
           invoice_id: string
+          match_method: string | null
+          match_score: number | null
           matched_supplier_product_id: string | null
           note: string | null
           pack_size: number | null
@@ -77,6 +79,8 @@ export type Database = {
           diff_percent?: number | null
           id?: string
           invoice_id: string
+          match_method?: string | null
+          match_score?: number | null
           matched_supplier_product_id?: string | null
           note?: string | null
           pack_size?: number | null
@@ -94,6 +98,8 @@ export type Database = {
           diff_percent?: number | null
           id?: string
           invoice_id?: string
+          match_method?: string | null
+          match_score?: number | null
           matched_supplier_product_id?: string | null
           note?: string | null
           pack_size?: number | null

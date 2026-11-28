@@ -2,13 +2,15 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { decideLink, normalizeName, type ProductCard } from "./linking";
-import { matchLine, normalizeCode, type PriceListItem } from "./matching";
+import { matchLine, type PriceListItem } from "./matching";
 import { normalizeUnit } from "./units";
 
 export type Supplier = Tables<"suppliers">;
 export type SupplierProduct = Tables<"supplier_products">;
 export type InvoiceLine = Tables<"invoice_lines">;
-export type Invoice = Tables<"invoices"> & { invoice_lines: InvoiceLine[]; suppliers: { name: string } | null };
+export type MatchedItem = Pick<SupplierProduct, "supplier_code" | "description" | "pack_size" | "pack_unit" | "units_in_case">;
+export type InvoiceLineWithMatch = InvoiceLine & { matched: MatchedItem | null };
+export type Invoice = Tables<"invoices"> & { invoice_lines: InvoiceLineWithMatch[]; suppliers: { name: string } | null };
 
 export type PriceRow = SupplierProduct & {
   supplier_name: string;
@@ -102,7 +104,7 @@ export async function priceListFor(supplierId: string): Promise<PriceListItem[]>
   for (let from = 0; from < 20000; from += 1000) {
     const { data, error } = await supabase
       .from("supplier_products")
-      .select("id, supplier_code, pack_size, pack_unit, units_in_case, contract_prices(price_per_case, valid_from, valid_to)")
+      .select("id, supplier_code, description, pack_size, pack_unit, units_in_case, contract_prices(price_per_case, valid_from, valid_to)")
       .eq("supplier_id", supplierId)
       .order("id")
       .range(from, from + 999);
@@ -346,7 +348,7 @@ export async function uploadFile(bucket: "price-lists" | "invoices", path: strin
 export async function listInvoices(): Promise<Invoice[]> {
   const { data, error } = await supabase
     .from("invoices")
-    .select("*, suppliers(name), invoice_lines(*)")
+    .select("*, suppliers(name), invoice_lines(*, matched:supplier_products(supplier_code, description, pack_size, pack_unit, units_in_case))")
     .order("created_at", { ascending: false })
     .limit(40);
   fail(error);
@@ -401,9 +403,31 @@ export async function deleteInvoiceLine(id: string): Promise<void> {
 
 /** The user looked at a flagged line and accepts it: compare it like any other line. */
 export async function acceptReviewedLine(line: InvoiceLine, supplierId: string): Promise<void> {
-  const outcome = matchLine({ ...line, flagged: false }, await priceListFor(supplierId));
+  const rejected = line.match_method === "rejected";
+  const outcome = matchLine({ ...line, flagged: false, noFuzzy: rejected }, await priceListFor(supplierId));
   const result = outcome.result === "needs_review" ? "ok" : outcome.result;
-  fail((await supabase.from("invoice_lines").update({ ...outcome, result, note: null }).eq("id", line.id)).error);
+  const match_method = outcome.match_method ?? (rejected ? "rejected" : null);
+  fail((await supabase.from("invoice_lines").update({ ...outcome, match_method, result, note: null }).eq("id", line.id)).error);
+}
+
+/** The user says a name or similar-code match is wrong: the line goes back to "not in price list" and is not matched that way again. */
+export async function rejectMatch(lineId: string): Promise<void> {
+  fail(
+    (
+      await supabase
+        .from("invoice_lines")
+        .update({
+          result: "not_in_pricelist",
+          matched_supplier_product_id: null,
+          contract_price: null,
+          diff_per_base_unit: null,
+          diff_percent: null,
+          match_method: "rejected",
+          match_score: null,
+        })
+        .eq("id", lineId)
+    ).error,
+  );
 }
 
 export type OpenLine = InvoiceLine & {
@@ -423,7 +447,7 @@ export async function listNewProductLines(): Promise<OpenLine[]> {
   return (data ?? []) as OpenLine[];
 }
 
-/** After something was added to the price list, compare the waiting invoice lines of that supplier again. */
+/** Compares the waiting "not in price list" lines of a supplier with the price list again. */
 export async function rematchOpenLines(supplierId: string): Promise<void> {
   const { data, error } = await supabase
     .from("invoice_lines")
@@ -435,10 +459,9 @@ export async function rematchOpenLines(supplierId: string): Promise<void> {
   fail(error);
   if (!data?.length) return;
   const priceList = await priceListFor(supplierId);
-  const codes = new Set(priceList.map((p) => normalizeCode(p.supplier_code)));
   for (const line of data) {
-    if (!codes.has(normalizeCode(line.supplier_code))) continue;
-    const outcome = matchLine(line, priceList);
+    const outcome = matchLine({ ...line, noFuzzy: line.match_method === "rejected" }, priceList);
+    if (outcome.result === "not_in_pricelist") continue;
     fail((await supabase.from("invoice_lines").update(outcome).eq("id", line.id)).error);
   }
 }

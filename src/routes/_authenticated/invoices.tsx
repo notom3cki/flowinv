@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Camera, ChevronDown, FolderOpen, Image as ImageIcon, Trash2 } from "lucide-react";
+import { Camera, ChevronDown, FolderOpen, RefreshCw, Image as ImageIcon, Trash2 } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { SelectField } from "@/components/form-bits";
@@ -13,6 +13,7 @@ import {
   deleteInvoice,
   deleteInvoiceLine,
   invoicePhotoUrl,
+  rejectMatch,
   listInvoices,
   listSuppliers,
   rematchOpenLines,
@@ -20,6 +21,7 @@ import {
   uploadFile,
   type Invoice,
   type InvoiceLine,
+  type InvoiceLineWithMatch,
   type LinkQuestion,
 } from "@/lib/data";
 import { extractInvoice } from "@/lib/extract.functions";
@@ -63,6 +65,28 @@ function LineShell({ line, children }: { line: InvoiceLine; children: ReactNode 
   );
 }
 
+/** For lines matched by name or similar code: shows what they were matched to, and lets the user say it is wrong. */
+function MatchInfo({ line, busy, onReject }: { line: InvoiceLineWithMatch; busy: boolean; onReject: () => void }) {
+  if (line.match_method !== "similar_code" && line.match_method !== "name") return null;
+  const m = line.matched;
+  return (
+    <div className="flex flex-col gap-2 rounded-xl bg-muted p-3 text-sm">
+      <p className="text-foreground">
+        <span className="font-semibold">{line.match_method === "name" ? "Matched by name" : "Matched by similar code and name"}</span>
+        {line.match_score != null && ` (${Math.round(line.match_score * 100)}% name match)`}
+        {m && (
+          <span className="block text-muted-foreground">
+            Price list: {m.supplier_code} · {m.description} · {formatPack(m.pack_size, m.pack_unit, m.units_in_case)}
+          </span>
+        )}
+      </p>
+      <Button variant="outline" size="sm" className="self-start" disabled={busy} onClick={onReject}>
+        Not the same item
+      </Button>
+    </div>
+  );
+}
+
 function Section({ title, tone, aside, children }: { title: string; tone: string; aside?: string; children: ReactNode }) {
   return (
     <section>
@@ -89,6 +113,7 @@ function InvoiceCard(props: {
   const missing = lines.filter((l) => l.result === "not_in_pricelist" && !l.matched_supplier_product_id);
   const review = lines.filter((l) => l.result === "needs_review");
   const ok = lines.filter((l) => l.result === "ok").length;
+  const okByName = lines.filter((l) => l.result === "ok" && (l.match_method === "name" || l.match_method === "similar_code"));
   const overpaid = diffs.reduce((sum, l) => sum + overpaidAmount(l), 0);
 
   async function run(action: () => Promise<void>) {
@@ -146,8 +171,12 @@ function InvoiceCard(props: {
                 const caseDiff = l.price_per_case != null && l.contract_price != null ? l.price_per_case - l.contract_price : null;
                 return (
                   <LineShell key={l.id} line={l}>
+                    <MatchInfo line={l} busy={busy} onReject={() => run(() => rejectMatch(l.id))} />
                     <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-                      <span className="text-muted-foreground">Contract price {eur(l.contract_price)} per case</span>
+                      <span className="text-muted-foreground">
+                        Contract price {eur(l.contract_price)} per case
+                        {l.matched && ` of ${formatPack(l.matched.pack_size, l.matched.pack_unit, l.matched.units_in_case)}`}
+                      </span>
                       <span className={cn("tabular font-semibold", higher ? "text-destructive" : "text-success")}>
                         {l.diff_per_base_unit != null && base
                           ? `${signed(l.diff_per_base_unit, eur)} per ${base}`
@@ -179,6 +208,7 @@ function InvoiceCard(props: {
             <Section title="Needs review" tone="bg-muted text-foreground">
               {review.map((l) => (
                 <LineShell key={l.id} line={l}>
+                  <MatchInfo line={l} busy={busy} onReject={() => run(() => rejectMatch(l.id))} />
                   <p className="text-sm text-muted-foreground">
                     {l.note ? `Note on the invoice: ${l.note}` : "The price or pack could not be compared automatically."}
                     {l.contract_price != null && ` Contract price ${eur(l.contract_price)} per case.`}
@@ -204,6 +234,24 @@ function InvoiceCard(props: {
             <p className="bg-success-soft px-4 py-2 text-sm font-semibold text-success">
               {ok} line{ok === 1 ? " matches" : "s match"} the contract price
             </p>
+          )}
+
+          {okByName.length > 0 && (
+            <ul className="divide-y divide-border">
+              {okByName.map((l) => (
+                <LineShell key={l.id} line={l}>
+                  <MatchInfo line={l} busy={busy} onReject={() => run(() => rejectMatch(l.id))} />
+                </LineShell>
+              ))}
+            </ul>
+          )}
+
+          {missing.length > 0 && invoice.supplier_id && (
+            <div className="border-t border-border px-2 py-2">
+              <Button variant="ghost" size="touch" disabled={busy} onClick={() => run(() => rematchOpenLines(invoice.supplier_id as string))}>
+                <RefreshCw /> Check against price list again
+              </Button>
+            </div>
           )}
 
           <div className="flex justify-between gap-2 border-t border-border px-2 py-2">

@@ -35,3 +35,4 @@ use the editor.
 - AI calls go through `src/lib/claude.server.ts`, loaded with a dynamic import inside server function handlers. Why: keeps keys and the SDK out of browser code.
 - Backend logic uses `createServerFn`, not Edge Functions. Why: the platform does not allow new Edge Functions on this stack.
 - Signed-in pages live under `src/routes/_authenticated/`; `/` stays a public landing page. Why: one route may claim `/`.
+- Invoice lines match by exact code first, then by similar code plus name, then by name alone (thresholds in `src/lib/matching.ts`); the method and name score are stored on the line. Why: supplier codes vary between price list and invoice, and the user wants every such match visible and reversible.

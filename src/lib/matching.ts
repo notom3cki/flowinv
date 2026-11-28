@@ -1,4 +1,5 @@
 // Invoice matching and price comparison in plain TypeScript (never AI), so results are repeatable.
+import { similarity } from "./linking";
 import { baseQuantityPerCase, round } from "./units";
 
 /** A price difference under this percentage counts as ok. */
@@ -6,9 +7,17 @@ export const TOLERANCE_PERCENT = 0.5;
 
 export type LineResult = "ok" | "price_diff" | "not_in_pricelist" | "needs_review";
 
+/** A name this close (0 to 1) counts as the same item even when the code is different. */
+export const NAME_MATCH_THRESHOLD = 0.85;
+/** With a similar code (e.g. 76038 and 76038/S) the name only has to be this close. */
+export const SIMILAR_CODE_NAME_THRESHOLD = 0.5;
+
+export type MatchMethod = "code" | "similar_code" | "name";
+
 export type PriceListItem = {
   id: string;
   supplier_code: string;
+  description: string;
   pack_size: number;
   pack_unit: string;
   units_in_case: number;
@@ -17,6 +26,9 @@ export type PriceListItem = {
 
 export type InvoiceLineInput = {
   supplier_code: string | null;
+  description?: string | null;
+  /** The user said an earlier name/similar-code match was wrong: only an exact code may match. */
+  noFuzzy?: boolean;
   pack_size: number | null;
   pack_unit: string | null;
   units_in_case: number | null;
@@ -31,10 +43,51 @@ export type MatchOutcome = {
   contract_price: number | null;
   diff_per_base_unit: number | null;
   diff_percent: number | null;
+  /** How the line was matched, recorded with the line. */
+  match_method: MatchMethod | null;
+  /** Name similarity (0 to 1) for matches that were not by exact code. */
+  match_score: number | null;
 };
 
 export function normalizeCode(code: string | null | undefined): string {
   return (code ?? "").toUpperCase().replace(/[\s\-_./]/g, "");
+}
+
+/** 76038 and 76038/S, or the same digits with different letters around them. */
+export function similarCodes(a: string | null | undefined, b: string | null | undefined): boolean {
+  const x = normalizeCode(a);
+  const y = normalizeCode(b);
+  if (!x || !y || x === y) return false;
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  if (short.length >= 4 && long.startsWith(short) && long.length - short.length <= 2) return true;
+  const dx = x.replace(/\D/g, "");
+  return dx.length >= 4 && dx === y.replace(/\D/g, "");
+}
+
+/** No exact code: look for the same item by similar code plus name, or by name alone. */
+function fuzzyCandidates(
+  line: InvoiceLineInput,
+  items: PriceListItem[],
+): { candidates: PriceListItem[]; method: MatchMethod; score: number } | null {
+  const name = line.description?.trim();
+  if (!name || line.noFuzzy) return null;
+  let best: { item: PriceListItem; score: number; similarCode: boolean } | null = null;
+  for (const item of items) {
+    const score = similarity(name, item.description);
+    const similarCode = similarCodes(line.supplier_code, item.supplier_code);
+    const qualifies = similarCode ? score >= SIMILAR_CODE_NAME_THRESHOLD : score >= NAME_MATCH_THRESHOLD;
+    if (!qualifies) continue;
+    if (!best || Number(similarCode) > Number(best.similarCode) || (similarCode === best.similarCode && score > best.score)) {
+      best = { item, score, similarCode };
+    }
+  }
+  if (!best) return null;
+  const code = normalizeCode(best.item.supplier_code);
+  return {
+    candidates: items.filter((i) => normalizeCode(i.supplier_code) === code),
+    method: best.similarCode ? "similar_code" : "name",
+    score: round(best.score, 2),
+  };
 }
 
 function lineQuantity(line: InvoiceLineInput) {
@@ -54,7 +107,13 @@ function samePack(item: PriceListItem, line: InvoiceLineInput): boolean {
 /** `items` must be the price list of the invoice's supplier. */
 export function matchLine(line: InvoiceLineInput, items: PriceListItem[]): MatchOutcome {
   const code = normalizeCode(line.supplier_code);
-  const candidates = code ? items.filter((i) => normalizeCode(i.supplier_code) === code) : [];
+  let candidates = code ? items.filter((i) => normalizeCode(i.supplier_code) === code) : [];
+  let method: MatchMethod = "code";
+  let score: number | null = null;
+  if (candidates.length === 0) {
+    const fuzzy = fuzzyCandidates(line, items);
+    if (fuzzy) ({ candidates, method, score } = fuzzy);
+  }
   const first = candidates[0];
   if (!first) {
     return {
@@ -63,6 +122,8 @@ export function matchLine(line: InvoiceLineInput, items: PriceListItem[]): Match
       contract_price: null,
       diff_per_base_unit: null,
       diff_percent: null,
+      match_method: null,
+      match_score: null,
     };
   }
 
@@ -84,6 +145,8 @@ export function matchLine(line: InvoiceLineInput, items: PriceListItem[]): Match
     contract_price: target.price_per_case,
     diff_per_base_unit: null,
     diff_percent: null,
+    match_method: method,
+    match_score: score,
   };
   const price = line.price_per_case;
   const contract = target.price_per_case;

@@ -8,6 +8,13 @@
       "when": 1795823194987,
       "tag": "0000_create_invflow_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795825139816,
+      "tag": "0001_invoice_line_match_details",
+      "breakpoints": true
     }
   ]
 }
