@@ -382,8 +382,17 @@ export async function saveInvoice(
   if (rows.length) fail((await supabase.from("invoice_lines").insert(rows)).error);
 }
 
-export async function deleteInvoice(id: string): Promise<void> {
+/** Deletes the invoice, its lines and the stored photo. */
+export async function deleteInvoice(id: string, imagePath: string | null): Promise<void> {
   fail((await supabase.from("invoices").delete().eq("id", id)).error);
+  if (imagePath) await supabase.storage.from("invoices").remove([imagePath]);
+}
+
+export async function invoicePhotoUrl(imagePath: string): Promise<string> {
+  const { data, error } = await supabase.storage.from("invoices").createSignedUrl(imagePath, 300);
+  fail(error);
+  if (!data) throw new Error("Could not open the photo.");
+  return data.signedUrl;
 }
 
 export async function deleteInvoiceLine(id: string): Promise<void> {

@@ -6,7 +6,7 @@
 - [x] Plain-code unit conversion, invoice matching (0.5% tolerance) and product-card linking rules, with tests
 - [x] Tab 1 Price list: table, search, supplier filter, add/edit price
 - [x] Tab 1 Price list: upload .xlsx/.pdf, AI extraction through Lovable AI Gateway, editable preview, approve, pending imports
-- [ ] Tab 2 Invoices: photo upload, extraction, two result lists, "Add to price list" (data layer written, screen not built)
+- [x] Tab 2 Invoices: photo upload, extraction, plain-code matching, price differences, not in price list with "Add to price list", needs review
 - [ ] Tab 3 Reports: spending by month/supplier, price history, total overpaid
 - [ ] Tab 4 New products
 - [ ] Sign-up is open to anyone with the link: restrict to staff
