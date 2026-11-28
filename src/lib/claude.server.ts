@@ -1,5 +1,5 @@
 // Server-only: sends a document or image to Claude and returns the structured tool input.
-// With the ANTHROPIC_API_KEY secret set, calls the Anthropic API directly; otherwise uses the Lovable AI Gateway.
+// All model calls go through the Lovable AI Gateway (no API key to manage).
 import { generateMessage } from "@lovable.dev/ai-gateway";
 
 export type ClaudeContent =
@@ -12,8 +12,7 @@ export type ClaudeTool = { name: string; description: string; input_schema: { ty
 type ToolUseBlock = { type: "tool_use"; input: unknown };
 type ClaudeResponse = { stop_reason?: string | null; content?: Array<{ type: string } | ToolUseBlock> };
 
-const DIRECT_MODEL = "claude-sonnet-4-5";
-const GATEWAY_MODEL = "anthropic/claude-sonnet-5";
+const MODEL = "anthropic/claude-sonnet-5";
 
 export async function callClaudeTool(args: {
   system: string;
@@ -28,30 +27,7 @@ export async function callClaudeTool(args: {
     tool_choice: { type: "tool" as const, name: args.tool.name },
   };
 
-  let response: ClaudeResponse;
-  const apiKey = process.env["ANTHROPIC_API_KEY"];
-  if (apiKey) {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({ ...body, model: DIRECT_MODEL }),
-    });
-    if (!res.ok) {
-      console.error("Anthropic API error", res.status, await res.text());
-      throw new Error(
-        res.status === 401
-          ? "The Claude API key was rejected. Check the ANTHROPIC_API_KEY secret."
-          : "The AI reader could not process this file. Please try again.",
-      );
-    }
-    response = (await res.json()) as ClaudeResponse;
-  } else {
-    response = (await generateMessage({ ...body, model: GATEWAY_MODEL })) as ClaudeResponse;
-  }
+  const response = (await generateMessage({ ...body, model: MODEL })) as ClaudeResponse;
 
   if (response.stop_reason === "max_tokens") {
     throw new Error("This part of the file has too many lines to read at once.");

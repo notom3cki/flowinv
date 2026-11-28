@@ -1,12 +1,28 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus, Search } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { FileUp, Plus, Search } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { SelectField, TextField } from "@/components/form-bits";
+import { ImportPreview } from "@/components/import-preview";
 import { LinkQuestions } from "@/components/link-questions";
 import { PriceFormDialog, type PriceFormInitial } from "@/components/price-form-dialog";
 import { Button } from "@/components/ui/button";
-import { listPrices, listSuppliers, PRICE_PAGE, type LinkQuestion } from "@/lib/data";
+import {
+  createImport,
+  listPendingImports,
+  listPrices,
+  listSuppliers,
+  PRICE_PAGE,
+  uploadFile,
+  type LinkQuestion,
+  type PriceImport,
+} from "@/lib/data";
+import { extractPricelist } from "@/lib/extract.functions";
+import { runLimited, safeFileName, splitPdf, splitSpreadsheet } from "@/lib/files";
+import { shortDate } from "@/lib/format";
+import { toImportRow } from "@/lib/import-rows";
 import { eur } from "@/lib/format";
 import { formatPack } from "@/lib/units";
 
@@ -41,6 +57,45 @@ function PricesPage() {
     queryFn: () => listPrices(term, supplierId),
     placeholderData: keepPreviousData,
   });
+  const pending = useQuery({ queryKey: ["pending-imports"], queryFn: listPendingImports });
+  const extract = useServerFn(extractPricelist);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [reading, setReading] = useState<string | null>(null);
+  const [activeImport, setActiveImport] = useState<PriceImport | null>(null);
+
+  async function readFile(file: File) {
+    const isPdf = /\.pdf$/i.test(file.name) || file.type === "application/pdf";
+    if (!isPdf && !/\.xlsx$/i.test(file.name)) return void toast.error("Choose an Excel (.xlsx) or PDF file.");
+    const supplier = supplierId || suppliers.data?.[0]?.id;
+    if (!supplier) return void toast.error("Add a supplier first.");
+    try {
+      setReading("Uploading the file…");
+      await uploadFile("price-lists", `${crypto.randomUUID()}-${safeFileName(file.name)}`, file);
+      const parts = isPdf ? await splitPdf(file) : await splitSpreadsheet(file);
+      if (parts.length === 0) throw new Error("This file looks empty.");
+      setReading(`Reading part 1 of ${parts.length}…`);
+      const results = await runLimited(
+        parts,
+        3,
+        (part) => extract({ data: part }),
+        (done) => setReading(`Reading part ${Math.min(done + 1, parts.length)} of ${parts.length}…`),
+      );
+      const found = results.flatMap((r) => r.rows).map((r) => toImportRow(r, crypto.randomUUID()));
+      if (found.length === 0) throw new Error("No product lines were found in this file.");
+      setActiveImport(await createImport(supplier, file.name, found));
+      void queryClient.invalidateQueries({ queryKey: ["pending-imports"] });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not read this file.");
+    } finally {
+      setReading(null);
+    }
+  }
+
+  const uploadButton = (className: string, size: "xl" | "touch") => (
+    <Button variant="outline" size={size} className={className} disabled={reading !== null} onClick={() => fileInput.current?.click()}>
+      <FileUp /> Upload price list
+    </Button>
+  );
   const rows = prices.data?.rows ?? [];
   const total = prices.data?.total ?? 0;
 
@@ -48,10 +103,44 @@ function PricesPage() {
     <div className="flex flex-col gap-4">
       <div className="flex items-end justify-between gap-3">
         <h1 className="text-2xl font-bold">Price list</h1>
-        <Button size="touch" className="hidden md:inline-flex" onClick={() => setForm({ supplier_id: supplierId || null })}>
-          <Plus /> Add price
-        </Button>
+        <div className="hidden gap-2 md:flex">
+          {uploadButton("", "touch")}
+          <Button size="touch" onClick={() => setForm({ supplier_id: supplierId || null })}>
+            <Plus /> Add price
+          </Button>
+        </div>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".xlsx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void readFile(file);
+          }}
+        />
       </div>
+
+      {reading && (
+        <p role="status" className="flex items-center gap-3 rounded-2xl bg-secondary p-4 font-medium text-secondary-foreground">
+          <span className="size-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          {reading} This can take a minute.
+        </p>
+      )}
+      {(pending.data ?? []).map((imp) => (
+        <div key={imp.id} className="flex items-center justify-between gap-3 rounded-2xl bg-warning-soft p-3 pl-4">
+          <p className="min-w-0 text-sm">
+            <span className="block truncate font-semibold text-foreground">{imp.filename}</span>
+            <span className="text-muted-foreground">
+              {imp.rows_json.length} rows waiting for approval · {shortDate(imp.created_at)}
+            </span>
+          </p>
+          <Button size="touch" onClick={() => setActiveImport(imp)}>
+            Review
+          </Button>
+        </div>
+      ))}
 
       <div className="grid gap-3 md:grid-cols-[1fr_16rem]">
         <div className="relative">
@@ -126,9 +215,12 @@ function PricesPage() {
       )}
 
       <div className="above-tabs fixed inset-x-0 z-30 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:hidden">
-        <Button size="xl" className="w-full" onClick={() => setForm({ supplier_id: supplierId || null })}>
-          <Plus /> Add price
-        </Button>
+        <div className="grid grid-cols-2 gap-3">
+          {uploadButton("px-3", "xl")}
+          <Button size="xl" className="px-3" onClick={() => setForm({ supplier_id: supplierId || null })}>
+            <Plus /> Add price
+          </Button>
+        </div>
       </div>
 
       {form && (
@@ -140,6 +232,24 @@ function PricesPage() {
           onSaved={(asked) => {
             setForm(null);
             setQuestions(asked);
+            void queryClient.invalidateQueries({ queryKey: ["prices"] });
+          }}
+        />
+      )}
+      {activeImport && (
+        <ImportPreview
+          key={activeImport.id}
+          imp={activeImport}
+          suppliers={suppliers.data ?? []}
+          onClose={() => {
+            setActiveImport(null);
+            void queryClient.invalidateQueries({ queryKey: ["pending-imports"] });
+          }}
+          onApproved={(asked, saved) => {
+            setActiveImport(null);
+            setQuestions(asked);
+            toast.success(`${saved} contract price${saved === 1 ? "" : "s"} saved`);
+            void queryClient.invalidateQueries({ queryKey: ["pending-imports"] });
             void queryClient.invalidateQueries({ queryKey: ["prices"] });
           }}
         />
