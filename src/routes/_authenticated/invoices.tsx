@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Camera, ChevronDown, Image as ImageIcon, Trash2 } from "lucide-react";
+import { Camera, ChevronDown, FolderOpen, Image as ImageIcon, Trash2 } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { SelectField } from "@/components/form-bits";
@@ -242,6 +242,7 @@ function InvoicesPage() {
   const invoices = useQuery({ queryKey: ["invoices"], queryFn: listInvoices });
   const extract = useServerFn(extractInvoice);
   const fileInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
   const [supplierChoice, setSupplierChoice] = useState("");
   const [reading, setReading] = useState<string | null>(null);
   const [adding, setAdding] = useState<{ line: InvoiceLine; invoice: Invoice } | null>(null);
@@ -291,31 +292,33 @@ function InvoicesPage() {
     refresh();
   }
 
-  const addButton = (size: "xl" | "touch", className: string) => (
-    <Button size={size} className={className} disabled={reading !== null} onClick={() => fileInput.current?.click()}>
-      <Camera /> Add invoice photo
-    </Button>
+  const addButtons = (size: "xl" | "touch") => (
+    <>
+      <Button variant="outline" size={size} className="px-3" disabled={reading !== null} onClick={() => fileInput.current?.click()}>
+        <FolderOpen /> From files
+      </Button>
+      <Button size={size} className="px-3" disabled={reading !== null} onClick={() => cameraInput.current?.click()}>
+        <Camera /> Take photo
+      </Button>
+    </>
   );
+  const onPicked = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = [...(e.target.files ?? [])];
+    e.target.value = "";
+    if (files.length) void addFiles(files);
+  };
   const list = invoices.data ?? [];
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-end justify-between gap-3">
         <h1 className="text-2xl font-bold">Invoices</h1>
-        {addButton("touch", "hidden md:inline-flex")}
+        <div className="hidden gap-2 md:flex">{addButtons("touch")}</div>
       </div>
-      <input
-        ref={fileInput}
-        type="file"
-        accept="image/*,application/pdf"
-        multiple
-        className="hidden"
-        onChange={(e) => {
-          const files = [...(e.target.files ?? [])];
-          e.target.value = "";
-          if (files.length) void addFiles(files);
-        }}
-      />
+      {/* Phone storage, gallery or computer files: photos and PDFs, several at once. */}
+      <input ref={fileInput} type="file" accept="image/*,application/pdf,.pdf" multiple className="hidden" onChange={onPicked} />
+      {/* Opens the camera directly. */}
+      <input ref={cameraInput} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPicked} />
 
       <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-foreground md:max-w-xs">
         Supplier of the next invoice
@@ -337,7 +340,7 @@ function InvoicesPage() {
       {invoices.isError && <p className="text-destructive">Could not load the invoices.</p>}
       {invoices.isSuccess && list.length === 0 && !reading && (
         <p className="rounded-2xl border border-border bg-card p-8 text-center text-muted-foreground">
-          No invoices yet. Take a photo of an invoice and every line is checked against your price list.
+          No invoices yet. Take a photo of an invoice, or pick photos or PDFs from your files, and every line is checked against your price list.
         </p>
       )}
       {list.map((invoice, i) => (
@@ -345,7 +348,7 @@ function InvoicesPage() {
       ))}
 
       <div className="above-tabs fixed inset-x-0 z-30 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:hidden">
-        {addButton("xl", "w-full")}
+        <div className="grid grid-cols-2 gap-3">{addButtons("xl")}</div>
       </div>
 
       {adding && (
