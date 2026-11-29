@@ -15,6 +15,13 @@
       "when": 1795825139816,
       "tag": "0001_invoice_line_match_details",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795992902570,
+      "tag": "0002_restrict_data_to_approved_staff",
+      "breakpoints": true
     }
   ]
 }

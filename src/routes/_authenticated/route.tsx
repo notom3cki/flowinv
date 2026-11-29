@@ -1,16 +1,19 @@
-import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { BarChart3, LogOut, PackagePlus, ReceiptText, Tags } from "lucide-react";
+import { BarChart3, LogOut, PackagePlus, ReceiptText, Tags, Users } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { accessFromRoles } from "@/lib/access";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async ({ location }) => {
     const { data } = await supabase.auth.getUser();
     if (!data.user) throw redirect({ to: "/auth", search: { redirect: location.href } });
-    return { user: data.user };
+    // The database enforces this too; the check here only decides which screen to show.
+    const roles = await supabase.from("user_roles").select("role").eq("user_id", data.user.id);
+    return { user: data.user, access: accessFromRoles((roles.data ?? []).map((r) => r.role)) };
   },
   component: AppLayout,
 });
@@ -25,12 +28,36 @@ const TABS = [
 function AppLayout() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const router = useRouter();
+  const { user, access } = Route.useRouteContext();
 
   async function signOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
     await supabase.auth.signOut();
     await navigate({ to: "/auth", replace: true });
+  }
+
+  if (!access.isStaff) {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col px-6 py-10">
+        <Brand />
+        <div className="mt-auto flex flex-col gap-4 pb-4">
+          <h1 className="text-3xl font-bold">Waiting for approval</h1>
+          <p className="text-base text-muted-foreground">
+            Your account {user.email} has been created. A manager needs to approve it before you can see prices and
+            invoices.
+          </p>
+          <Button size="xl" className="w-full" onClick={() => void router.invalidate()}>
+            Check again
+          </Button>
+          <Button variant="ghost" size="touch" onClick={signOut}>
+            <LogOut />
+            Sign out
+          </Button>
+        </div>
+      </main>
+    );
   }
 
   return (
@@ -50,10 +77,20 @@ function AppLayout() {
               </Link>
             ))}
           </nav>
-          <Button variant="ghost" size="touch" onClick={signOut} aria-label="Sign out">
-            <LogOut />
-            <span className="hidden sm:inline">Sign out</span>
-          </Button>
+          <div className="flex items-center">
+            {access.isAdmin && (
+              <Button asChild variant="ghost" size="touch">
+                <Link to="/staff" aria-label="Staff access">
+                  <Users />
+                  <span className="hidden sm:inline">Staff</span>
+                </Link>
+              </Button>
+            )}
+            <Button variant="ghost" size="touch" onClick={signOut} aria-label="Sign out">
+              <LogOut />
+              <span className="hidden sm:inline">Sign out</span>
+            </Button>
+          </div>
         </div>
       </header>
 

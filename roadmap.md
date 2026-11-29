@@ -9,4 +9,4 @@
 - [x] Tab 2 Invoices: photo upload, extraction, plain-code matching, price differences, not in price list with "Add to price list", needs review
 - [ ] Tab 3 Reports: spending by month/supplier, price history, total overpaid
 - [ ] Tab 4 New products
-- [ ] Sign-up is open to anyone with the link: restrict to staff
+- [x] New accounts see nothing until an admin approves them (Staff access page)
