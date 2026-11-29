@@ -487,15 +487,21 @@ export async function listReportLines(): Promise<ReportLine[]> {
   return lines;
 }
 
-export type HistoryProduct = { id: string; label: string };
+export type HistoryProduct = { id: string; label: string; pack_size: number; pack_unit: string; units_in_case: number };
 export async function listHistoryProducts(): Promise<HistoryProduct[]> {
   const { data, error } = await supabase
     .from("supplier_products")
-    .select("id, supplier_code, description, suppliers(name)")
+    .select("id, supplier_code, description, pack_size, pack_unit, units_in_case, suppliers(name)")
     .order("description")
     .limit(1000);
   fail(error);
-  return (data ?? []).map((d) => ({ id: d.id, label: `${d.description} (${d.supplier_code}, ${d.suppliers?.name ?? ""})` }));
+  return (data ?? []).map((d) => ({
+    id: d.id,
+    label: `${d.description} (${d.supplier_code}, ${d.suppliers?.name ?? ""})`,
+    pack_size: d.pack_size,
+    pack_unit: d.pack_unit,
+    units_in_case: d.units_in_case,
+  }));
 }
 
 export async function contractHistory(supplierProductId: string): Promise<{ date: string; price: number }[]> {

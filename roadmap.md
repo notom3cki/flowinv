@@ -7,6 +7,6 @@
 - [x] Tab 1 Price list: table, search, supplier filter, add/edit price
 - [x] Tab 1 Price list: upload .xlsx/.pdf, AI extraction through Lovable AI Gateway, editable preview, approve, pending imports
 - [x] Tab 2 Invoices: photo upload, extraction, plain-code matching, price differences, not in price list with "Add to price list", needs review
-- [ ] Tab 3 Reports: spending by month/supplier, price history, total overpaid
-- [ ] Tab 4 New products
+- [x] Tab 3 Reports: spending by month/supplier, price history, total overpaid
+- [x] Tab 4 New products: waiting not-in-price-list items with "Add to price list"
 - [x] New accounts see nothing until an admin approves them (Staff access page)
