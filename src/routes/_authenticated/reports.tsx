@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ChevronRight, Star } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import { Field, SelectField, TextField } from "@/components/form-bits";
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { contractHistory, listHistoryProducts, listReportLines } from "@/lib/data";
 import { eur, shortDate } from "@/lib/format";
-import { priceHistory, spendingByMonth, totalOverpaid } from "@/lib/reports";
+import { daysBefore, overchargedProducts, priceHistory, spendingByMonth, totalOverpaid } from "@/lib/reports";
 import { formatPack } from "@/lib/units";
 
 export const Route = createFileRoute("/_authenticated/reports")({
@@ -52,6 +53,9 @@ const tooltipRow = (label: ReactNode, value: number) => (
   </span>
 );
 
+/** How far back the "Overcharged products" list looks. */
+const OVERCHARGED_DAYS = 30;
+
 function ReportsPage() {
   const lines = useQuery({ queryKey: ["report-lines"], queryFn: listReportLines });
   const products = useQuery({ queryKey: ["history-products"], queryFn: listHistoryProducts });
@@ -61,6 +65,10 @@ function ReportsPage() {
   const all = useMemo(() => lines.data ?? [], [lines.data]);
   const spending = useMemo(() => spendingByMonth(all), [all]);
   const overpaid = useMemo(() => totalOverpaid(all), [all]);
+  const overcharged = useMemo(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    return overchargedProducts(all, daysBefore(today, OVERCHARGED_DAYS), today);
+  }, [all]);
 
   // Start on an item that has a price difference, so the chart shows something useful.
   const suggested = all.find((l) => l.result === "price_diff" && l.matched_supplier_product_id)?.matched_supplier_product_id;
@@ -114,6 +122,48 @@ function ReportsPage() {
             : `Charged above the contract price on ${overpaid.lines} invoice line${overpaid.lines === 1 ? "" : "s"}.`}
         </p>
       </section>
+
+      <Card title="Overcharged products" hint={`Charged above the contract price in the last ${OVERCHARGED_DAYS} days. Tap an invoice to open it.`}>
+        {overcharged.length === 0 ? (
+          <Empty>{lines.isLoading ? "Loading…" : `No product was overcharged in the last ${OVERCHARGED_DAYS} days.`}</Empty>
+        ) : (
+          <ul className="divide-y divide-border">
+            {overcharged.map((p) => (
+              <li key={p.key} className="flex flex-col gap-1 py-3">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="font-semibold text-foreground">{p.description}</span>
+                  <span className="tabular shrink-0 font-semibold text-destructive">+{eur(p.overpaid)}</span>
+                </div>
+                {p.supplier && <span className="text-sm text-muted-foreground">{p.supplier}</span>}
+                <ul className="mt-1 flex flex-col gap-1.5">
+                  {p.invoices.map((i) => (
+                    <li key={i.lineId}>
+                      <Link
+                        to="/invoices"
+                        search={{ invoice: i.invoiceId }}
+                        className="flex min-h-12 items-center gap-2 rounded-xl bg-muted px-3 py-2 text-sm text-foreground transition-colors hover:bg-secondary"
+                      >
+                        <Star className="size-4 shrink-0 fill-warning text-warning" aria-label="Overcharged" />
+                        <span className="min-w-0 flex-1">
+                          <span className="font-semibold underline underline-offset-2">
+                            {i.invoiceNumber ? `Invoice ${i.invoiceNumber}` : "Invoice without number"}
+                          </span>
+                          <span className="text-muted-foreground"> · {shortDate(i.date)}</span>
+                        </span>
+                        <span className="tabular shrink-0 text-destructive">
+                          +{eur(i.overpaid)}
+                          {i.percent != null && ` (+${i.percent}%)`}
+                        </span>
+                        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
 
       <Card title="Spending by month and supplier" hint="Cases × price per case from checked invoices. Lines waiting for review are not counted.">
         {spendData.length === 0 ? (

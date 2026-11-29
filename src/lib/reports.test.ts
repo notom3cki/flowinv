@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupOpenLines, priceHistory, spendingByMonth, totalOverpaid, type ReportInput } from "./reports";
+import { daysBefore, groupOpenLines, overchargedProducts, priceHistory, spendingByMonth, totalOverpaid, type ReportInput } from "./reports";
 
 const inv = (date: string, supplier = "s1", name = "Plassey Food") => ({
   supplier_id: supplier,
@@ -98,6 +98,36 @@ describe("new products list", () => {
     expect(groups.map((g) => [g.latest.id, g.invoiceCount])).toEqual([
       ["2", 2],
       ["3", 1],
+    ]);
+  });
+});
+
+describe("overcharged products in the last 30 days", () => {
+  const over = (id: string, date: string, invoiceId: string, product = "p1") => ({
+    ...line({ result: "price_diff", qty: 2, price_per_case: 78.5, contract_price: 7.8, diff_per_base_unit: 0.05, pack_size: 10 }),
+    id,
+    invoice_id: invoiceId,
+    description: "Prawns",
+    matched_supplier_product_id: product,
+    invoices: { ...inv(date), invoice_number: invoiceId },
+  });
+
+  it("starts 30 days before today", () => {
+    expect(daysBefore("2026-11-29", 30)).toBe("2026-10-30");
+  });
+
+  it("lists each overcharged product with its invoices, and leaves out older invoices and cheaper lines", () => {
+    const cheaper = { ...over("4", "2026-11-20", "D"), diff_per_base_unit: -0.05, price_per_case: 77.5 };
+    const list = overchargedProducts(
+      [over("1", "2026-11-05", "A"), over("2", "2026-11-24", "B"), over("3", "2026-10-29", "C"), cheaper],
+      daysBefore("2026-11-29", 30),
+      "2026-11-29",
+    );
+    expect(list).toHaveLength(1);
+    expect(list[0]?.overpaid).toBe(2);
+    expect(list[0]?.invoices.map((i) => [i.invoiceId, i.date, i.overpaid])).toEqual([
+      ["B", "2026-11-24", 1],
+      ["A", "2026-11-05", 1],
     ]);
   });
 });

@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Camera, ChevronDown, FolderOpen, RefreshCw, Image as ImageIcon, Trash2 } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { Camera, ChevronDown, FolderOpen, RefreshCw, Image as ImageIcon, Star, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { SelectField } from "@/components/form-bits";
 import { LinkQuestions } from "@/components/link-questions";
@@ -41,6 +41,9 @@ export const Route = createFileRoute("/_authenticated/invoices")({
       { property: "og:description", content: "Photograph supplier invoices and check every line against the contract price." },
     ],
   }),
+  // ?invoice=<id> opens that invoice (used by the links on Reports).
+  validateSearch: (search: Record<string, unknown>): { invoice?: string } =>
+    typeof search["invoice"] === "string" ? { invoice: search["invoice"] } : {},
   component: InvoicesPage,
 });
 
@@ -102,12 +105,19 @@ function Section({ title, tone, aside, children }: { title: string; tone: string
 function InvoiceCard(props: {
   invoice: Invoice;
   defaultOpen: boolean;
+  focused: boolean;
   onAdd: (line: InvoiceLine, invoice: Invoice) => void;
   onChanged: () => void;
 }) {
   const { invoice } = props;
-  const [open, setOpen] = useState(props.defaultOpen);
+  const [open, setOpen] = useState(props.defaultOpen || props.focused);
   const [busy, setBusy] = useState(false);
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!props.focused) return;
+    setOpen(true);
+    card.current?.scrollIntoView({ block: "start" });
+  }, [props.focused]);
   const lines = invoice.invoice_lines;
   const diffs = lines.filter((l) => l.result === "price_diff");
   const missing = lines.filter((l) => l.result === "not_in_pricelist" && !l.matched_supplier_product_id);
@@ -136,10 +146,14 @@ function InvoiceCard(props: {
   ].filter((c) => c !== null);
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
+    <article
+      ref={card}
+      className={cn("scroll-mt-20 overflow-hidden rounded-2xl border border-border bg-card shadow-soft", props.focused && "ring-2 ring-ring")}
+    >
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-start gap-3 px-4 py-4 text-left">
         <span className="min-w-0 flex-1">
-          <span className="block text-lg font-semibold text-foreground">
+          <span className="flex items-center gap-2 text-lg font-semibold text-foreground">
+            {overpaid > 0 && <Star className="size-5 shrink-0 fill-warning text-warning" aria-label="Overcharged" />}
             {invoice.invoice_number ? `Invoice ${invoice.invoice_number}` : "Invoice without number"}
           </span>
           <span className="block text-sm text-muted-foreground">
@@ -296,6 +310,7 @@ function InvoicesPage() {
   const [adding, setAdding] = useState<{ line: InvoiceLine; invoice: Invoice } | null>(null);
   const [questions, setQuestions] = useState<LinkQuestion[]>([]);
   const supplierId = supplierChoice || suppliers.data?.[0]?.id || "";
+  const focus = Route.useSearch().invoice;
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["invoices"] });
@@ -391,8 +406,11 @@ function InvoicesPage() {
           No invoices yet. Take a photo of an invoice, or pick photos or PDFs from your files, and every line is checked against your price list.
         </p>
       )}
+      {focus && invoices.isSuccess && !list.some((inv) => inv.id === focus) && (
+        <p className="rounded-2xl bg-muted p-4 text-muted-foreground">That invoice is no longer in the list.</p>
+      )}
       {list.map((invoice, i) => (
-        <InvoiceCard key={invoice.id} invoice={invoice} defaultOpen={i === 0} onAdd={(line, inv) => setAdding({ line, invoice: inv })} onChanged={refresh} />
+        <InvoiceCard key={invoice.id} invoice={invoice} defaultOpen={i === 0 && !focus} focused={invoice.id === focus} onAdd={(line, inv) => setAdding({ line, invoice: inv })} onChanged={refresh} />
       ))}
 
       <div className="above-tabs fixed inset-x-0 z-30 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:hidden">

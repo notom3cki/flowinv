@@ -469,7 +469,13 @@ export async function rematchOpenLines(supplierId: string): Promise<void> {
 // ---------- Reports ----------
 
 export type ReportLine = InvoiceLine & {
-  invoices: { supplier_id: string | null; invoice_date: string | null; created_at: string | null; suppliers: { name: string } | null };
+  invoices: {
+    supplier_id: string | null;
+    invoice_number: string | null;
+    invoice_date: string | null;
+    created_at: string | null;
+    suppliers: { name: string } | null;
+  };
 };
 
 export async function listReportLines(): Promise<ReportLine[]> {
@@ -477,7 +483,7 @@ export async function listReportLines(): Promise<ReportLine[]> {
   for (let from = 0; from < 20000; from += 1000) {
     const { data, error } = await supabase
       .from("invoice_lines")
-      .select("*, invoices!inner(supplier_id, invoice_date, created_at, suppliers(name))")
+      .select("*, invoices!inner(supplier_id, invoice_number, invoice_date, created_at, suppliers(name))")
       .order("id")
       .range(from, from + 999);
     fail(error);

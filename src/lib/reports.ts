@@ -144,3 +144,57 @@ export function groupOpenLines<T extends OpenInput>(lines: T[]): OpenGroup<T>[] 
     })
     .sort((a, b) => dayOf(b.latest.invoices).localeCompare(dayOf(a.latest.invoices)));
 }
+
+export type OverchargeInput = ReportInput & {
+  id: string;
+  invoice_id: string;
+  description: string | null;
+  invoices: InvoiceRef & { invoice_number: string | null };
+};
+
+export type OverchargedProduct = {
+  key: string;
+  description: string;
+  supplier: string;
+  overpaid: number;
+  /** One entry per overcharged invoice line, newest first. */
+  invoices: { lineId: string; invoiceId: string; invoiceNumber: string | null; date: string; overpaid: number; percent: number | null }[];
+};
+
+/** The day `days` days before `today` (both yyyy-mm-dd). */
+export function daysBefore(today: string, days: number): string {
+  const d = new Date(`${today}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Products charged above the contract price on invoices dated from `from` to `to`, biggest overpayment first. */
+export function overchargedProducts(lines: (OverchargeInput & { diff_percent?: number | null })[], from: string, to: string): OverchargedProduct[] {
+  const products = new Map<string, OverchargedProduct>();
+  for (const line of lines) {
+    const overpaid = overpaidAmount(line);
+    const date = dayOf(line.invoices);
+    if (overpaid <= 0 || !date || date < from || date > to) continue;
+    const key = line.matched_supplier_product_id ?? `line:${line.supplier_code ?? line.description ?? line.id}`;
+    const product = products.get(key) ?? {
+      key,
+      description: line.description ?? line.supplier_code ?? "No description",
+      supplier: line.invoices.suppliers?.name ?? "",
+      overpaid: 0,
+      invoices: [],
+    };
+    product.overpaid = round(product.overpaid + overpaid, 2);
+    product.invoices.push({
+      lineId: line.id,
+      invoiceId: line.invoice_id,
+      invoiceNumber: line.invoices.invoice_number,
+      date,
+      overpaid,
+      percent: line.diff_percent ?? null,
+    });
+    products.set(key, product);
+  }
+  return [...products.values()]
+    .map((p) => ({ ...p, invoices: p.invoices.sort((a, b) => b.date.localeCompare(a.date)) }))
+    .sort((a, b) => b.overpaid - a.overpaid);
+}
