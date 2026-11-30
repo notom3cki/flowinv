@@ -161,11 +161,12 @@ export type OverchargedProduct = {
   invoices: { lineId: string; invoiceId: string; invoiceNumber: string | null; date: string; overpaid: number; percent: number | null }[];
 };
 
-/** The day `days` days before `today` (both yyyy-mm-dd). */
-export function daysBefore(today: string, days: number): string {
-  const d = new Date(`${today}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - days);
-  return d.toISOString().slice(0, 10);
+/** First and last day of the calendar month before `today` (all yyyy-mm-dd), e.g. all of October when today is in November. */
+export function previousMonth(today: string): { from: string; to: string } {
+  const [y, m] = today.split("-").map(Number);
+  const first = new Date(Date.UTC(y ?? 0, (m ?? 1) - 2, 1));
+  const last = new Date(Date.UTC(y ?? 0, (m ?? 1) - 1, 0));
+  return { from: first.toISOString().slice(0, 10), to: last.toISOString().slice(0, 10) };
 }
 
 /** Products charged above the contract price on invoices dated from `from` to `to`, biggest overpayment first. */

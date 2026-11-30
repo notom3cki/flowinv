@@ -7,7 +7,7 @@ import { Field, SelectField, TextField } from "@/components/form-bits";
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { contractHistory, listHistoryProducts, listReportLines } from "@/lib/data";
 import { eur, shortDate } from "@/lib/format";
-import { daysBefore, overchargedProducts, priceHistory, spendingByMonth, totalOverpaid } from "@/lib/reports";
+import { overchargedProducts, previousMonth, priceHistory, spendingByMonth, totalOverpaid } from "@/lib/reports";
 import { formatPack } from "@/lib/units";
 
 export const Route = createFileRoute("/_authenticated/reports")({
@@ -53,9 +53,6 @@ const tooltipRow = (label: ReactNode, value: number) => (
   </span>
 );
 
-/** How far back the "Overcharged products" list looks. */
-const OVERCHARGED_DAYS = 30;
-
 function ReportsPage() {
   const lines = useQuery({ queryKey: ["report-lines"], queryFn: listReportLines });
   const products = useQuery({ queryKey: ["history-products"], queryFn: listHistoryProducts });
@@ -66,8 +63,8 @@ function ReportsPage() {
   const spending = useMemo(() => spendingByMonth(all), [all]);
   const overpaid = useMemo(() => totalOverpaid(all), [all]);
   const overcharged = useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10);
-    return overchargedProducts(all, daysBefore(today, OVERCHARGED_DAYS), today);
+    const { from, to } = previousMonth(new Date().toISOString().slice(0, 10));
+    return { month: monthLabel(from.slice(0, 7)), products: overchargedProducts(all, from, to) };
   }, [all]);
 
   // Start on an item that has a price difference, so the chart shows something useful.
@@ -123,12 +120,12 @@ function ReportsPage() {
         </p>
       </section>
 
-      <Card title="Overcharged products" hint={`Charged above the contract price in the last ${OVERCHARGED_DAYS} days. Tap an invoice to open it.`}>
-        {overcharged.length === 0 ? (
-          <Empty>{lines.isLoading ? "Loading…" : `No product was overcharged in the last ${OVERCHARGED_DAYS} days.`}</Empty>
+      <Card title="Overcharged products" hint={`Charged above the contract price last month (${overcharged.month}). Tap an invoice to open it.`}>
+        {overcharged.products.length === 0 ? (
+          <Empty>{lines.isLoading ? "Loading…" : `No product was overcharged in ${overcharged.month}.`}</Empty>
         ) : (
           <ul className="divide-y divide-border">
-            {overcharged.map((p) => (
+            {overcharged.products.map((p) => (
               <li key={p.key} className="flex flex-col gap-1 py-3">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="font-semibold text-foreground">{p.description}</span>
