@@ -29,6 +29,20 @@
       "when": 1796122850453,
       "tag": "0003_auto_grant_staff_on_signup",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796123182950,
+      "tag": "0004_add_manager_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796123206799,
+      "tag": "0005_own_invoices_and_view_only_price_list",
+      "breakpoints": true
     }
   ]
 }

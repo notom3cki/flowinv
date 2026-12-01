@@ -132,6 +132,7 @@ export type Database = {
       invoices: {
         Row: {
           created_at: string | null
+          created_by: string | null
           customer_name: string | null
           id: string
           image_path: string | null
@@ -143,6 +144,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string | null
+          created_by?: string | null
           customer_name?: string | null
           id?: string
           image_path?: string | null
@@ -153,6 +155,7 @@ export type Database = {
         }
         Update: {
           created_at?: string | null
+          created_by?: string | null
           customer_name?: string | null
           id?: string
           image_path?: string | null
@@ -373,7 +376,7 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "admin" | "staff"
+      app_role: "admin" | "staff" | "manager"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -501,7 +504,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "staff"],
+      app_role: ["admin", "staff", "manager"],
     },
   },
 } as const
