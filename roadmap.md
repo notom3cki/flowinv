@@ -12,3 +12,4 @@
 - [x] New accounts see nothing until an admin approves them (Staff access page)
 - [x] Reports: "Overcharged products" for the previous calendar month, star on each overcharged invoice, link opens that invoice
 - [x] Walk the New products flow in the preview: upload invoice photo, match, Add to price list, confirm it shows in Price list
+- [x] Login with Google and Outlook next to email + password
