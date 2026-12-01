@@ -24,6 +24,7 @@ export type Database = {
           valid_from: string
           valid_to: string | null
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           id?: string
@@ -72,6 +73,7 @@ export type Database = {
           supplier_code: string | null
           units_in_case: number | null
         }
+        ComputedFields: never
         Insert: {
           contract_price?: number | null
           description?: string | null
@@ -138,6 +140,7 @@ export type Database = {
           status: string
           supplier_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           customer_name?: string | null
@@ -173,15 +176,16 @@ export type Database = {
           created_at: string | null
           filename: string
           id: string
-          rows_json: Json
+          rows_json: NonNullable<Json>
           status: string
           supplier_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           filename: string
           id?: string
-          rows_json: Json
+          rows_json: NonNullable<Json>
           status?: string
           supplier_id: string
         }
@@ -189,7 +193,7 @@ export type Database = {
           created_at?: string | null
           filename?: string
           id?: string
-          rows_json?: Json
+          rows_json?: NonNullable<Json>
           status?: string
           supplier_id?: string
         }
@@ -211,6 +215,7 @@ export type Database = {
           product_id: string
           supplier_product_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -249,6 +254,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           base_unit: string
           created_at?: string | null
@@ -274,6 +280,7 @@ export type Database = {
           supplier_id: string
           units_in_case: number
         }
+        ComputedFields: never
         Insert: {
           description: string
           id?: string
@@ -317,6 +324,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -336,6 +344,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string

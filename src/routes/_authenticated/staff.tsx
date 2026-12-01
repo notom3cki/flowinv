@@ -51,25 +51,25 @@ function StaffPage() {
       <div>
         <h1 className="text-2xl font-bold">Staff access</h1>
         <p className="mt-1 text-base text-muted-foreground">
-          New accounts see nothing until you approve them here.
+          Everyone who signs in gets access straight away. Remove anyone who should not be here.
         </p>
       </div>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Waiting for approval</h2>
-        {waiting.length === 0 && <p className="text-base text-muted-foreground">Nobody is waiting.</p>}
+        <h2 className="text-lg font-semibold">Access removed</h2>
+        {waiting.length === 0 && <p className="text-base text-muted-foreground">Nobody has been removed.</p>}
         {waiting.map((a) => (
           <div key={a.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
             <span className="min-w-0 break-all text-base font-medium">{a.email}</span>
             <Button size="touch" disabled={busyId === a.id} onClick={() => change(a, true)}>
-              Approve
+              Give access back
             </Button>
           </div>
         ))}
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Approved</h2>
+        <h2 className="text-lg font-semibold">Has access</h2>
         {approved.map((a) => (
           <div key={a.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
             <span className="min-w-0 break-all text-base font-medium">

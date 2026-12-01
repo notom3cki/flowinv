@@ -43,10 +43,9 @@ function AppLayout() {
       <main className="mx-auto flex min-h-dvh max-w-md flex-col px-6 py-10">
         <Brand />
         <div className="mt-auto flex flex-col gap-4 pb-4">
-          <h1 className="text-3xl font-bold">Waiting for approval</h1>
+          <h1 className="text-3xl font-bold">No access</h1>
           <p className="text-base text-muted-foreground">
-            Your account {user.email} has been created. A manager needs to approve it before you can see prices and
-            invoices.
+            Access for {user.email} has been removed. Ask a manager to give it back.
           </p>
           <Button size="xl" className="w-full" onClick={() => void router.invalidate()}>
             Check again
