@@ -1,3 +1,4 @@
+import { activeAccountId } from "@/lib/account-scope";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -35,6 +36,8 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/invoices")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { title: "Invoices — InvFlow" },
       { name: "description", content: "Photograph supplier invoices and check every line against the contract price." },
       { property: "og:title", content: "Invoices — InvFlow" },
@@ -328,7 +331,7 @@ function InvoicesPage() {
         if (!isPdf && !file.type.startsWith("image/") && !/\.(jpe?g|png|webp|heic)$/i.test(file.name)) {
           throw new Error(`${file.name} is not a photo or PDF.`);
         }
-        const path = `${crypto.randomUUID()}-${safeFileName(file.name)}`;
+        const path = `${await activeAccountId()}/${crypto.randomUUID()}-${safeFileName(file.name)}`;
         await uploadFile("invoices", path, file);
         const read = await extract({
           data: isPdf

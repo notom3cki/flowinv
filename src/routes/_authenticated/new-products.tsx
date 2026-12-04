@@ -14,6 +14,8 @@ import { formatPack } from "@/lib/units";
 export const Route = createFileRoute("/_authenticated/new-products")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { title: "New products — InvFlow" },
       { name: "description", content: "Invoice items that are not in the price list yet, ready to be added with a confirmed price." },
       { property: "og:title", content: "New products — InvFlow" },

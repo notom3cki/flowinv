@@ -14,9 +14,29 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_data_access: {
+        Row: {
+          grantee_id: string
+          id: string
+          owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          grantee_id: string
+          id?: string
+          owner_id: string
+        }
+        Update: {
+          grantee_id?: string
+          id?: string
+          owner_id?: string
+        }
+        Relationships: []
+      }
       contract_prices: {
         Row: {
           approved_at: string | null
+          created_by: string | null
           id: string
           price_per_case: number
           source_file: string | null
@@ -27,6 +47,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           approved_at?: string | null
+          created_by?: string | null
           id?: string
           price_per_case: number
           source_file?: string | null
@@ -36,6 +57,7 @@ export type Database = {
         }
         Update: {
           approved_at?: string | null
+          created_by?: string | null
           id?: string
           price_per_case?: number
           source_file?: string | null
@@ -177,6 +199,7 @@ export type Database = {
       price_imports: {
         Row: {
           created_at: string | null
+          created_by: string | null
           filename: string
           id: string
           rows_json: NonNullable<Json>
@@ -186,6 +209,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string | null
+          created_by?: string | null
           filename: string
           id?: string
           rows_json: NonNullable<Json>
@@ -194,6 +218,7 @@ export type Database = {
         }
         Update: {
           created_at?: string | null
+          created_by?: string | null
           filename?: string
           id?: string
           rows_json?: NonNullable<Json>
@@ -213,6 +238,7 @@ export type Database = {
       product_link_decisions: {
         Row: {
           created_at: string | null
+          created_by: string | null
           id: string
           is_same: boolean
           product_id: string
@@ -221,6 +247,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string | null
+          created_by?: string | null
           id?: string
           is_same: boolean
           product_id: string
@@ -228,6 +255,7 @@ export type Database = {
         }
         Update: {
           created_at?: string | null
+          created_by?: string | null
           id?: string
           is_same?: boolean
           product_id?: string
@@ -254,6 +282,7 @@ export type Database = {
         Row: {
           base_unit: string
           created_at: string | null
+          created_by: string | null
           id: string
           name: string
         }
@@ -261,12 +290,14 @@ export type Database = {
         Insert: {
           base_unit: string
           created_at?: string | null
+          created_by?: string | null
           id?: string
           name: string
         }
         Update: {
           base_unit?: string
           created_at?: string | null
+          created_by?: string | null
           id?: string
           name?: string
         }
@@ -274,6 +305,7 @@ export type Database = {
       }
       supplier_products: {
         Row: {
+          created_by: string | null
           description: string
           id: string
           pack_size: number
@@ -285,6 +317,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          created_by?: string | null
           description: string
           id?: string
           pack_size: number
@@ -295,6 +328,7 @@ export type Database = {
           units_in_case?: number
         }
         Update: {
+          created_by?: string | null
           description?: string
           id?: string
           pack_size?: number
@@ -324,17 +358,20 @@ export type Database = {
       suppliers: {
         Row: {
           created_at: string | null
+          created_by: string | null
           id: string
           name: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string | null
+          created_by?: string | null
           id?: string
           name: string
         }
         Update: {
           created_at?: string | null
+          created_by?: string | null
           id?: string
           name?: string
         }
@@ -367,6 +404,11 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_access_account: { Args: { _owner: string }; Returns: boolean }
+      file_account_id: {
+        Args: { _name: string; _uploader: string }
+        Returns: string
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

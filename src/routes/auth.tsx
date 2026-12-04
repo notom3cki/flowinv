@@ -44,6 +44,8 @@ export const Route = createFileRoute("/auth")({
     typeof search["redirect"] === "string" ? { redirect: search["redirect"] } : {},
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { title: "Sign in — InvFlow" },
       { name: "description", content: "Sign in to InvFlow to see contract prices and check invoices." },
       { property: "og:title", content: "Sign in — InvFlow" },

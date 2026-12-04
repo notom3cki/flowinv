@@ -13,6 +13,8 @@ import { formatPack } from "@/lib/units";
 export const Route = createFileRoute("/_authenticated/reports")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { title: "Reports — InvFlow" },
       { name: "description", content: "Spending by month and supplier, price history of a product and the total overpaid against contract prices." },
       { property: "og:title", content: "Reports — InvFlow" },

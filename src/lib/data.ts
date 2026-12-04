@@ -1,4 +1,5 @@
 // All database reads and writes for the app (browser client; access is limited to signed-in staff by the database).
+import { activeAccountId } from "./account-scope";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { decideLink, normalizeName, type ProductCard } from "./linking";
@@ -61,7 +62,7 @@ function chunk<T>(items: T[], size: number): T[][] {
 }
 
 export async function listSuppliers(): Promise<Supplier[]> {
-  const { data, error } = await supabase.from("suppliers").select("*").order("name").limit(500);
+  const { data, error } = await supabase.from("suppliers").select("*").eq("created_by", await activeAccountId()).order("name").limit(500);
   fail(error);
   return data ?? [];
 }
@@ -78,7 +79,7 @@ export const PRICE_PAGE = 300;
 export async function listPrices(search: string, supplierId: string): Promise<{ rows: PriceRow[]; total: number }> {
   let q = supabase
     .from("supplier_products")
-    .select("*, suppliers(name), contract_prices(price_per_case, valid_from, valid_to)", { count: "exact" })
+    .select("*, suppliers(name), contract_prices(price_per_case, valid_from, valid_to)", { count: "exact" }).eq("created_by", await activeAccountId())
     .order("description")
     .range(0, PRICE_PAGE - 1);
   if (supplierId) q = q.eq("supplier_id", supplierId);
@@ -200,7 +201,7 @@ const baseUnitOf = (packUnit: string) => normalizeUnit(packUnit)?.base ?? "pcs";
 async function allProductCards(): Promise<ProductCard[]> {
   const cards: ProductCard[] = [];
   for (let from = 0; from < 20000; from += 1000) {
-    const { data, error } = await supabase.from("products").select("id, name, base_unit").order("id").range(from, from + 999);
+    const { data, error } = await supabase.from("products").select("id, name, base_unit").eq("created_by", await activeAccountId()).order("id").range(from, from + 999);
     fail(error);
     cards.push(...(data ?? []));
     if ((data ?? []).length < 1000) break;
@@ -255,7 +256,7 @@ async function linkToProductCards(items: SupplierProduct[]): Promise<LinkQuestio
   for (const groups of chunk([...fresh.values()], 500)) {
     const { data, error } = await supabase
       .from("products")
-      .insert(groups.map((g) => ({ name: g.name, base_unit: g.base_unit })))
+      .insert(groups.map((g) => ({ name: g.name, base_unit: g.base_unit, created_by: g.members[0]?.created_by ?? null })))
       .select("id");
     fail(error);
     groups.forEach((g, i) => {
@@ -288,7 +289,7 @@ export async function answerLinkQuestion(q: LinkQuestion, same: boolean): Promis
   if (!same) {
     const { data, error } = await supabase
       .from("products")
-      .insert({ name: q.description, base_unit: q.baseUnit })
+      .insert({ name: q.description, base_unit: q.baseUnit, created_by: await activeAccountId() })
       .select("id")
       .single();
     fail(error);
@@ -314,7 +315,7 @@ export async function listPendingImports(): Promise<PriceImport[]> {
   const { data, error } = await supabase
     .from("price_imports")
     .select("*")
-    .eq("status", "pending")
+    .eq("status", "pending").eq("created_by", await activeAccountId())
     .order("created_at", { ascending: false })
     .limit(20);
   fail(error);
@@ -348,7 +349,7 @@ export async function uploadFile(bucket: "price-lists" | "invoices", path: strin
 export async function listInvoices(): Promise<Invoice[]> {
   const { data, error } = await supabase
     .from("invoices")
-    .select("*, suppliers(name), invoice_lines(*, matched:supplier_products(supplier_code, description, pack_size, pack_unit, units_in_case))")
+    .select("*, suppliers(name), invoice_lines(*, matched:supplier_products(supplier_code, description, pack_size, pack_unit, units_in_case))").eq("created_by", await activeAccountId())
     .order("created_at", { ascending: false })
     .limit(40);
   fail(error);
@@ -439,7 +440,7 @@ export async function listNewProductLines(): Promise<OpenLine[]> {
   const { data, error } = await supabase
     .from("invoice_lines")
     .select("*, invoices!inner(supplier_id, invoice_number, invoice_date, suppliers(name))")
-    .eq("result", "not_in_pricelist")
+    .eq("result", "not_in_pricelist").eq("invoices.created_by", await activeAccountId())
     .is("matched_supplier_product_id", null)
     .order("description")
     .limit(500);
@@ -453,7 +454,7 @@ export async function rematchOpenLines(supplierId: string): Promise<void> {
     .from("invoice_lines")
     .select("*, invoices!inner(supplier_id)")
     .eq("invoices.supplier_id", supplierId)
-    .eq("result", "not_in_pricelist")
+    .eq("result", "not_in_pricelist").eq("invoices.created_by", await activeAccountId())
     .is("matched_supplier_product_id", null)
     .limit(1000);
   fail(error);
@@ -483,7 +484,7 @@ export async function listReportLines(): Promise<ReportLine[]> {
   for (let from = 0; from < 20000; from += 1000) {
     const { data, error } = await supabase
       .from("invoice_lines")
-      .select("*, invoices!inner(supplier_id, invoice_number, invoice_date, created_at, suppliers(name))")
+      .select("*, invoices!inner(supplier_id, invoice_number, invoice_date, created_at, suppliers(name))").eq("invoices.created_by", await activeAccountId())
       .order("id")
       .range(from, from + 999);
     fail(error);
@@ -497,7 +498,7 @@ export type HistoryProduct = { id: string; label: string; pack_size: number; pac
 export async function listHistoryProducts(): Promise<HistoryProduct[]> {
   const { data, error } = await supabase
     .from("supplier_products")
-    .select("id, supplier_code, description, pack_size, pack_unit, units_in_case, suppliers(name)")
+    .select("id, supplier_code, description, pack_size, pack_unit, units_in_case, suppliers(name)").eq("created_by", await activeAccountId())
     .order("description")
     .limit(1000);
   fail(error);

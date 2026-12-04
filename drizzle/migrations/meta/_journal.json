@@ -43,6 +43,34 @@
       "when": 1796123206799,
       "tag": "0005_own_invoices_and_view_only_price_list",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796424011299,
+      "tag": "0006_private_account_price_lists_and_access_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796424048682,
+      "tag": "0007_allow_privileged_signup_supplier_creation",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796424157926,
+      "tag": "0008_account_scoped_shared_file_paths",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796424238241,
+      "tag": "0009_validate_ownership_across_record_types",
+      "breakpoints": true
     }
   ]
 }

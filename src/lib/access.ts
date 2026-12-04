@@ -4,3 +4,8 @@ export type Access = { isStaff: boolean; isAdmin: boolean };
 export function accessFromRoles(roles: readonly string[]): Access {
   return { isStaff: roles.includes("staff"), isAdmin: roles.includes("admin") };
 }
+
+/** Matches account access rules; the database independently enforces every read and write. */
+export function canAccessOwner(viewerId: string, ownerId: string, access: Access, grantedOwners: readonly string[]): boolean {
+  return access.isStaff && (viewerId === ownerId || access.isAdmin || grantedOwners.includes(ownerId));
+}

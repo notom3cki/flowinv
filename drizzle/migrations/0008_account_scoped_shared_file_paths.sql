@@ -1,0 +1,7 @@
+create or replace function public.file_account_id(_name text,_uploader text) returns uuid language sql immutable set search_path=public as $$ select case when split_part(_name,'/',1) ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then split_part(_name,'/',1)::uuid else nullif(_uploader,'')::uuid end $$;
+drop policy "Read accessible account files" on storage.objects;
+drop policy "Delete accessible account files" on storage.objects;
+drop policy "Upload own account files" on storage.objects;
+create policy "Read accessible account files" on storage.objects for select to authenticated using(bucket_id in('invoices','price-lists') and public.can_access_account(public.file_account_id(name,owner_id)));
+create policy "Delete accessible account files" on storage.objects for delete to authenticated using(bucket_id in('invoices','price-lists') and public.can_access_account(public.file_account_id(name,owner_id)));
+create policy "Upload accessible account files" on storage.objects for insert to authenticated with check(bucket_id in('invoices','price-lists') and owner_id=(select auth.uid())::text and public.can_access_account(public.file_account_id(name,owner_id)));

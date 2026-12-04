@@ -86,7 +86,9 @@ export const extractPricelist = createServerFn({ method: "POST" })
   .inputValidator((input) =>
     z.object({ kind: z.enum(["pdf", "text"]), content: z.string().min(1).max(MAX_CONTENT) }).parse(input),
   )
-  .handler(async ({ data }): Promise<{ rows: ExtractedRow[] }> => {
+  .handler(async ({ data, context }): Promise<{ rows: ExtractedRow[] }> => {
+    const allowed = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "staff" });
+    if (allowed.data !== true) throw new Error("No account access");
     const { callClaudeTool } = await import("./claude.server");
     const out = await callClaudeTool({
       system: PRICELIST_SYSTEM,
@@ -129,7 +131,9 @@ export const extractInvoice = createServerFn({ method: "POST" })
       })
       .parse(input),
   )
-  .handler(async ({ data }): Promise<ExtractedInvoice> => {
+  .handler(async ({ data, context }): Promise<ExtractedInvoice> => {
+    const allowed = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "staff" });
+    if (allowed.data !== true) throw new Error("No account access");
     const { callClaudeTool } = await import("./claude.server");
     const out = (await callClaudeTool({
       system: INVOICE_SYSTEM,

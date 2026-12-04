@@ -1,3 +1,4 @@
+import { activeAccountId } from "@/lib/account-scope";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -29,6 +30,8 @@ import { formatPack } from "@/lib/units";
 export const Route = createFileRoute("/_authenticated/prices")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { title: "Price list — InvFlow" },
       { name: "description", content: "Contract prices per case for every supplier." },
       { property: "og:title", content: "Price list — InvFlow" },
@@ -70,7 +73,7 @@ function PricesPage() {
     if (!supplier) return void toast.error("Add a supplier first.");
     try {
       setReading("Uploading the file…");
-      await uploadFile("price-lists", `${crypto.randomUUID()}-${safeFileName(file.name)}`, file);
+      await uploadFile("price-lists", `${await activeAccountId()}/${crypto.randomUUID()}-${safeFileName(file.name)}`, file);
       const parts = isPdf ? await splitPdf(file) : await splitSpreadsheet(file);
       if (parts.length === 0) throw new Error("This file looks empty.");
       setReading(`Reading part 1 of ${parts.length}…`);

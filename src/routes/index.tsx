@@ -7,6 +7,8 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { title: "InvFlow — supplier prices under control" },
       { name: "description", content: "Keep supplier contract prices in one place and check every invoice against them." },
       { property: "og:title", content: "InvFlow — supplier prices under control" },

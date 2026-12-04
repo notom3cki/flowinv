@@ -4,6 +4,9 @@ import { BarChart3, LogOut, PackagePlus, ReceiptText, Tags, Users } from "lucide
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { SelectField } from "@/components/form-bits";
+import { listAccessibleAccounts } from "@/lib/staff.functions";
+import { ACCOUNT_SCOPE_KEY } from "@/lib/account-scope";
 import { accessFromRoles } from "@/lib/access";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -13,7 +16,12 @@ export const Route = createFileRoute("/_authenticated")({
     if (!data.user) throw redirect({ to: "/auth", search: { redirect: location.href } });
     // The database enforces this too; the check here only decides which screen to show.
     const roles = await supabase.from("user_roles").select("role").eq("user_id", data.user.id);
-    return { user: data.user, access: accessFromRoles((roles.data ?? []).map((r) => r.role)) };
+    const access = accessFromRoles((roles.data ?? []).map((r) => r.role));
+    const accounts = access.isStaff ? await listAccessibleAccounts() : [];
+    const saved = sessionStorage.getItem(ACCOUNT_SCOPE_KEY);
+    const accountId = accounts.some(a=>a.id===saved) ? saved ?? data.user.id : data.user.id;
+    sessionStorage.setItem(ACCOUNT_SCOPE_KEY,accountId);
+    return { user: data.user, access, accounts, accountId };
   },
   component: AppLayout,
 });
@@ -29,11 +37,12 @@ function AppLayout() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const router = useRouter();
-  const { user, access } = Route.useRouteContext();
+  const { user, access, accounts, accountId } = Route.useRouteContext();
 
   async function signOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
+    sessionStorage.removeItem(ACCOUNT_SCOPE_KEY);
     await supabase.auth.signOut();
     await navigate({ to: "/auth", replace: true });
   }
@@ -79,9 +88,9 @@ function AppLayout() {
           <div className="flex items-center">
             {access.isAdmin && (
               <Button asChild variant="ghost" size="touch">
-                <Link to="/staff" aria-label="Staff access">
+                <Link to="/staff" aria-label="Administration">
                   <Users />
-                  <span className="hidden sm:inline">Staff</span>
+                  <span className="hidden sm:inline">Admin</span>
                 </Link>
               </Button>
             )}
@@ -93,7 +102,19 @@ function AppLayout() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 pb-48 pt-5 md:pb-12">
+      {access.isStaff && accounts.length > 1 && (
+        <div className="mx-auto max-w-5xl px-4 pt-4">
+          <SelectField aria-label="Current account" value={accountId} onChange={async e=>{
+            sessionStorage.setItem(ACCOUNT_SCOPE_KEY,e.target.value);
+            await queryClient.cancelQueries();
+            queryClient.clear();
+            await router.invalidate();
+          }}>
+            {accounts.map(a=><option key={a.id} value={a.id}>{a.label}</option>)}
+          </SelectField>
+        </div>
+      )}
+      <main key={accountId} className="mx-auto max-w-5xl px-4 pb-48 pt-5 md:pb-12">
         <Outlet />
       </main>
 
